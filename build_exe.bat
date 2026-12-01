@@ -10,7 +10,18 @@ setlocal
 cd /d "%~dp0"
 
 REM --- Localiza o Python ---------------------------------------------------
+REM  Prioridade: variavel PYTHON (ex: set PYTHON=C:\Python312\python.exe),
+REM  depois versoes testadas via launcher "py" (3.12, 3.13, 3.11, 3.10).
+REM  Versoes muito novas podem ainda nao ser suportadas pelo PyInstaller /
+REM  cryptography e gerar um .exe que falha ao importar o paramiko.
+if defined PYTHON (set "PY=%PYTHON%" & goto :py_ok)
+for %%V in (3.12 3.13 3.11 3.10) do (
+    py -%%V -c "pass" >nul 2>&1 && (set "PY=py -%%V" & goto :py_ok)
+)
 where py >nul 2>&1 && (set "PY=py -3") || (set "PY=python")
+:py_ok
+echo Usando Python: %PY%
+%PY% --version || goto :erro
 
 REM --- Cria o ambiente virtual do projeto (uma unica vez) ------------------
 if not exist venv\Scripts\python.exe (

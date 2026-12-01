@@ -15,11 +15,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
+        id: py
         with:
           python-version: "3.12"
 
       - name: Build com build_exe.bat
         shell: cmd
+        # Força o Python 3.12 do setup-python (o runner tem versões mais novas
+        # instaladas que o launcher "py" escolheria por padrão)
+        env:
+          PYTHON: ${{ steps.py.outputs.python-path }}
         # "echo." alimenta o "pause" do script para não travar o runner
         run: echo. | build_exe.bat
 

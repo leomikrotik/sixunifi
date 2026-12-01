@@ -31,9 +31,10 @@ from typing import Dict, List, Optional, Tuple
 
 try:
     import paramiko
-except ImportError:  # pragma: no cover - mensagem amigável se faltar a dependência
+except ImportError as _exc:  # pragma: no cover - mensagem amigável
     sys.stderr.write(
-        "Erro: a biblioteca 'paramiko' não está instalada.\n"
+        "Erro: não foi possível carregar a biblioteca 'paramiko'.\n"
+        f"Detalhe: {_exc}\n"
         "Instale com: pip install -r requirements.txt\n"
     )
     sys.exit(1)
