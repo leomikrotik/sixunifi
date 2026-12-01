@@ -22,7 +22,6 @@ Autor: Leonardo Vieira de Albuquerque - SIXCORE Treinamentos
 
 import argparse
 import concurrent.futures
-import getpass
 import ipaddress
 import socket
 import sys
@@ -77,23 +76,24 @@ def porta_aberta(ip: str, porta: int = 22, timeout: float = 1.0) -> bool:
         return False
 
 
-def varrer_rede(hosts: List[str], timeout: float, workers: int) -> List[str]:
+def varrer_rede(hosts: List[str], timeout: float, workers: int,
+                porta: int = 22) -> List[str]:
     """
     Varre todos os hosts em paralelo (ThreadPoolExecutor) e devolve,
-    em ordem numérica, a lista de IPs com a porta 22 aberta.
+    em ordem numérica, a lista de IPs com a porta SSH aberta.
     """
     abertos: List[str] = []
     total = len(hosts)
     concluidos = 0
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futuros = {pool.submit(porta_aberta, ip, 22, timeout): ip for ip in hosts}
+        futuros = {pool.submit(porta_aberta, ip, porta, timeout): ip for ip in hosts}
         for fut in concurrent.futures.as_completed(futuros):
             ip = futuros[fut]
             concluidos += 1
             if fut.result():
                 abertos.append(ip)
-                log(f"  [+] {ip:<15} porta 22 ABERTA")
+                log(f"  [+] {ip:<15} porta {porta} ABERTA")
             # Barra de progresso simples na mesma linha
             with _print_lock:
                 sys.stdout.write(f"\r  Varredura: {concluidos}/{total} hosts testados")
@@ -126,7 +126,7 @@ def _comando_inexistente(status: int, saida: str) -> bool:
 
 
 def adotar_ap(ip: str, inform_url: str, usuario: str, senha: str,
-              timeout: float) -> Tuple[str, str]:
+              timeout: float, porta: int = 22) -> Tuple[str, str]:
     """
     Conecta via SSH no IP e executa o set-inform.
 
@@ -140,7 +140,7 @@ def adotar_ap(ip: str, inform_url: str, usuario: str, senha: str,
     try:
         cliente.connect(
             hostname=ip,
-            port=22,
+            port=porta,
             username=usuario,
             password=senha,
             timeout=timeout,
@@ -251,7 +251,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", default="resultado_adocao.txt",
                         help="Arquivo de log (padrão: resultado_adocao.txt)")
     parser.add_argument("--scan-timeout", type=float, default=1.0,
-                        help="Timeout do teste da porta 22, em segundos (padrão: 1.0)")
+                        help="Timeout do teste da porta SSH, em segundos (padrão: 1.0)")
+    parser.add_argument("--port", type=int, default=22,
+                        help="Porta TCP do SSH (padrão: 22)")
     parser.add_argument("--ssh-timeout", type=float, default=10.0,
                         help="Timeout da conexão/comando SSH, em segundos (padrão: 10)")
     parser.add_argument("--scan-workers", type=int, default=256,
@@ -320,9 +322,9 @@ def main() -> int:
     resultados: Dict[str, Tuple[str, str]] = {}
 
     # ---- Etapa 1: port scan --------------------------------------------
-    log(f"\n[1/2] Varrendo {len(hosts)} hosts de {rede} na porta TCP/22 "
+    log(f"\n[1/2] Varrendo {len(hosts)} hosts de {rede} na porta TCP/{args.port} "
         f"(timeout {args.scan_timeout}s, {args.scan_workers} threads)...")
-    abertos = varrer_rede(hosts, args.scan_timeout, args.scan_workers)
+    abertos = varrer_rede(hosts, args.scan_timeout, args.scan_workers, args.port)
     log(f"  -> {len(abertos)} host(s) com SSH ativo.")
 
     abertos_set = set(abertos)
@@ -336,7 +338,8 @@ def main() -> int:
             f"(usuário '{args.user}', {args.ssh_workers} conexões simultâneas)...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.ssh_workers) as pool:
             futuros = {
-                pool.submit(adotar_ap, ip, inform_url, args.user, senha, args.ssh_timeout): ip
+                pool.submit(adotar_ap, ip, inform_url, args.user, senha,
+                            args.ssh_timeout, args.port): ip
                 for ip in abertos
             }
             for fut in concurrent.futures.as_completed(futuros):
@@ -348,7 +351,7 @@ def main() -> int:
                 resultados[ip] = (status, detalhe)
                 log(f"  {status} {ip} - {detalhe}")
     else:
-        log("\n[2/2] Nenhum host com porta 22 aberta. Etapa SSH ignorada.")
+        log(f"\n[2/2] Nenhum host com porta {args.port} aberta. Etapa SSH ignorada.")
 
     fim = datetime.now()
 
@@ -371,9 +374,32 @@ def main() -> int:
     return 0
 
 
+def _pausar_se_duplo_clique() -> None:
+    """
+    No executável (.exe) aberto por duplo clique, a janela do console fecharia
+    imediatamente ao final. Se o programa está "congelado" (PyInstaller) e foi
+    iniciado sem argumentos, aguarda um Enter antes de sair.
+    """
+    if getattr(sys, "frozen", False) and len(sys.argv) == 1:
+        try:
+            input("\nPressione Enter para sair...")
+        except (EOFError, KeyboardInterrupt):
+            pass
+
+
 if __name__ == "__main__":
+    # Evita erro de encoding ao imprimir acentos em consoles Windows antigos
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(errors="replace")
+        except AttributeError:
+            pass
+
+    codigo = 0
     try:
-        sys.exit(main())
+        codigo = main()
     except KeyboardInterrupt:
         log("\nInterrompido pelo usuário.")
-        sys.exit(130)
+        codigo = 130
+    _pausar_se_duplo_clique()
+    sys.exit(codigo)

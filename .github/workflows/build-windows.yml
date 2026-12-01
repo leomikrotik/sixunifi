@@ -1,0 +1,36 @@
+# Gera dist/unifi-auto-adopt.exe em um runner Windows do GitHub.
+# Dispare manualmente em Actions > "Build Windows EXE" > Run workflow,
+# ou crie uma tag (ex: v1.0.0). O .exe fica disponível como artefato.
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build com build_exe.bat
+        shell: cmd
+        # "echo." alimenta o "pause" do script para não travar o runner
+        run: echo. | build_exe.bat
+
+      - name: Teste de fumaça do executável
+        shell: pwsh
+        run: |
+          dist\unifi-auto-adopt.exe --version
+          dist\unifi-auto-adopt.exe --network 127.0.0.1/32 --inform-url http://127.0.0.1:8080/inform --output teste.txt
+          Get-Content teste.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unifi-auto-adopt-windows
+          path: dist/unifi-auto-adopt.exe

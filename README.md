@@ -63,11 +63,58 @@ python3 unifi_auto_adopt.py
 | `--user` | `ubnt` | Usuário SSH |
 | `--password` | `ubnt` | Senha SSH |
 | `--output` | `resultado_adocao.txt` | Arquivo do relatório |
-| `--scan-timeout` | `1.0` | Timeout (s) do teste da porta 22 |
+| `--port` | `22` | Porta TCP do SSH |
+| `--scan-timeout` | `1.0` | Timeout (s) do teste da porta SSH |
 | `--ssh-timeout` | `10` | Timeout (s) da conexão e do comando SSH |
 | `--scan-workers` | `256` | Threads paralelas no port scan |
 | `--ssh-workers` | `10` | Conexões SSH simultâneas |
 | `-y`, `--yes` | — | Não pede confirmação em redes com mais de 4096 hosts |
+
+## Gerar executável (.exe) para Windows
+
+O projeto gera um **arquivo único** `unifi-auto-adopt.exe`. Ele roda em máquinas Windows sem Python instalado.
+
+> O PyInstaller não faz cross-compile. O `.exe` precisa ser gerado **em uma máquina Windows** ou pelo GitHub Actions.
+
+### Opção 1: no Windows (`build_exe.bat`)
+
+Com o Python 3.8+ instalado, dê dois cliques em `build_exe.bat` ou rode no `cmd`:
+
+```bat
+build_exe.bat
+```
+
+O script cria o `venv\`, instala `paramiko` e `pyinstaller` (veja `requirements-build.txt`), gera e valida o executável:
+
+```
+dist\unifi-auto-adopt.exe
+```
+
+Comando de build usado:
+
+```bat
+pyinstaller --onefile --console --clean --noconfirm --name unifi-auto-adopt ^
+  --collect-all paramiko --collect-all cryptography ^
+  --collect-all bcrypt --collect-all nacl unifi_auto_adopt.py
+```
+
+Os `--collect-all` garantem que os módulos e bibliotecas nativas do `paramiko` entrem no `.exe`. Isso vale também para as dependências dele (`cryptography`, `bcrypt`, `PyNaCl`) e evita erros de importação em máquinas Windows limpas.
+
+### Opção 2: GitHub Actions
+
+O workflow `.github/workflows/build-windows.yml` gera o `.exe` em um runner Windows e o publica como artefato. Dispare em **Actions › Build Windows EXE › Run workflow**, ou crie uma tag `v*`.
+
+### macOS / Linux
+
+`./build.sh` gera o binário nativo `dist/unifi-auto-adopt`, com as mesmas opções.
+
+### Usando o .exe
+
+```bat
+unifi-auto-adopt.exe --network 192.168.1.0/24 --inform-url http://203.0.113.10:8080/inform
+```
+
+Aberto com **duplo clique**, o programa pergunta a rede e a URL. No final, espera um Enter antes de fechar a janela.
 
 ## Exemplo de relatório
 
