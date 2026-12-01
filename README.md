@@ -6,6 +6,15 @@ Ela varre uma sub-rede e acessa por SSH cada AP com a porta 22 aberta. Em cada u
 
 **Autor:** Leonardo Vieira de Albuquerque - SIXCORE Treinamentos
 
+## Download (Windows)
+
+Baixe o executável pronto. Não precisa de Python instalado:
+
+- **[⬇ unifi-auto-adopt.exe (versão mais recente)](https://github.com/leomikrotik/sixunifi/releases/latest/download/unifi-auto-adopt.exe)**
+- Notas e histórico de versões: [Releases](https://github.com/leomikrotik/sixunifi/releases). Versão atual: [v1.0.0](https://github.com/leomikrotik/sixunifi/releases/tag/v1.0.0).
+
+Depois é só rodar no `cmd` ou dar duplo clique. Veja [Usando o .exe](#usando-o-exe).
+
 ---
 
 ## Como funciona
